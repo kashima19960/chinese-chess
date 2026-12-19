@@ -1,0 +1,39 @@
+{
+  "name": "chinese-chess-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0",
+  "description": "Cross-platform Chinese Chess (Xiangqi) game for Web, Desktop, and Mobile powered by React, Tauri v2, and KuihuaFish (Pikafish) AI engine.",
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:kashima19960/chinese-chess.git"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @xiangqi/app dev",
+    "build:web": "pnpm --filter @xiangqi/app build",
+    "preview:web": "pnpm --filter @xiangqi/app preview",
+    "dev:desktop": "pnpm --filter @xiangqi/app tauri dev",
+    "build:desktop": "pnpm --filter @xiangqi/app tauri build",
+    "dev:android": "pnpm --filter @xiangqi/app tauri android dev",
+    "build:android": "pnpm --filter @xiangqi/app tauri android build",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^22.13.10",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["@biomejs/biome", "esbuild"]
+  }
+}
