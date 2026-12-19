@@ -23,6 +23,12 @@ importers:
 
   packages/core: {}
 
+  packages/engine:
+    dependencies:
+      '@xiangqi/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/platform: {}
 
 packages:
