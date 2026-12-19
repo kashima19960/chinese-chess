@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { runInThisContext } from "node:vm";
 import { gunzipSync } from "node:zlib";
 import { INITIAL_FEN, XiangqiGame } from "@xiangqi/core";
 import { describe, expect, it } from "vitest";
@@ -169,8 +170,22 @@ describe("@xiangqi/engine UCI protocol & adapter", () => {
     expect(existsSync(resolve(engineDir, "pikafish-worker.js"))).toBe(true);
     expect(existsSync(resolve(engineDir, "NOTICE.md"))).toBe(true);
 
-    const require = createRequire(import.meta.url);
-    const KuihuaFish = require(resolve(engineDir, "kuihuafish.js")) as (opts: {
+    const scriptPath = resolve(engineDir, "kuihuafish.js");
+    const cjsRequire = createRequire(scriptPath);
+    const cjsModule = { exports: {} as Record<string, unknown> };
+    const wrapper = runInThisContext(
+      `(function(exports, require, module, __filename, __dirname) {\n${readFileSync(scriptPath, "utf8")}\n})`,
+      { filename: scriptPath },
+    ) as (
+      exports: unknown,
+      require: NodeRequire,
+      module: { exports: unknown },
+      filename: string,
+      dirname: string,
+    ) => void;
+    wrapper(cjsModule.exports, cjsRequire, cjsModule, scriptPath, engineDir);
+
+    const KuihuaFish = cjsModule.exports as unknown as (opts: {
       locateFile: (p: string) => string;
       preRun: Array<(m: { FS: { writeFile: (path: string, data: Uint8Array) => void } }) => void>;
     }) => Promise<{
