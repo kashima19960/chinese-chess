@@ -1,0 +1,125 @@
+name: Build & Publish Release Assets
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-assets-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-web-asset:
+    name: Build Web Static Asset
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tests before packaging
+        run: pnpm test
+
+      - name: Build Web bundle
+        run: pnpm build:web
+
+      - name: Package Web static archive
+        run: |
+          cd apps/app/dist
+          zip -r ../../../chinese-chess-web-dist.zip .
+
+      - name: Upload Web workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chinese-chess-web-dist
+          path: chinese-chess-web-dist.zip
+
+      - name: Publish Web asset to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && format('Chinese Chess {0}', github.ref_name) || 'Chinese Chess Latest Build (master)' }}
+          body: |
+            Automated cross-platform build assets from `${{ github.ref_name }}` (`${{ github.sha }}`).
+
+            ### Included Assets
+            - **Web**: `chinese-chess-web-dist.zip` (static bundle with bundled KuihuaFish / Pikafish WASM + CC0 NNUE engine)
+            - **Windows**: `.msi` / `-setup.exe` installer (Tauri v2)
+            - **Linux**: `.AppImage` / `.deb` package (Tauri v2)
+            - **macOS**: `.dmg` disk image (Tauri v2)
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          files: chinese-chess-web-dist.zip
+
+  build-desktop-assets:
+    name: Build Desktop (${{ matrix.platform }})
+    needs: build-web-asset
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+          - platform: ubuntu-22.04
+            args: ""
+          - platform: macos-latest
+            args: ""
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/app/src-tauri
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Tauri desktop bundles and attach to GitHub Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/app
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Chinese Chess {0}', github.ref_name) || 'Chinese Chess Latest Build (master)' }}
+          releaseDraft: false
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          args: ${{ matrix.args }}

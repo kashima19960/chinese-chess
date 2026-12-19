@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "GPL-3.0",
+  "packageManager": "pnpm@10.26.1",
   "description": "Cross-platform Chinese Chess (Xiangqi) game for Web, Desktop, and Mobile powered by React, Tauri v2, and KuihuaFish (Pikafish) AI engine.",
   "repository": {
     "type": "git",
